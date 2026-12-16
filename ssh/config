@@ -28,14 +28,25 @@ Host *
 # Primary Servers - Quick Access Aliases
 # ============================================
 
-# Home Assistant
+# Home Assistant OS SSH add-on (Alpine): no PTY, so use `ssh -T ha`.
+# 10.1.30.10 and ha.manee-frog.ts.net are the same sshd (both SSH-2.0-OpenSSH_10.3,
+# verified 2026-12-15); the tailnet name is primary so it works off-LAN too.
 Host ha homeassistant
+    HostName ha.manee-frog.ts.net
+    User mjb
+    RequestTTY no
+
+# LAN path to the same box, for when MagicDNS is down.
+Host ha-lan
     HostName 10.1.30.10
     User mjb
+    RequestTTY no
 
-# Frigate NVR
+# Frigate NVR. Not on the tailnet; LAN only.
+# 2026-12-15: 10.1.30.213 answers nothing on :22; 10.1.30.18 answers
+# SSH-2.0-OpenSSH_10.0p2. The old .213 value was wrong. Agrees with mmm4's em0lab.conf.
 Host frigate nvr
-    HostName 10.1.30.213
+    HostName 10.1.30.18
     User mjb
 
 # Windows Server (WiFi)
@@ -81,6 +92,64 @@ Host local-vcm
     Port 22
     IdentityFile ~/.ssh/ssh_key
     IdentitiesOnly yes
+
+# ============================================
+# em0lab hosts over Tailscale MagicDNS
+# ============================================
+# Merged into this shared file on 2026-12-15 from mmm4's ~/.ssh/config.d/em0lab.conf
+# (itself a copy of agents-md openmausbot/ssh/em0lab.conf), so there is one source of
+# truth instead of three. Every name below was resolved against `tailscale status` and
+# probed on :22 the same day.
+#
+# NOTE: every tailnet name answers "SSH-2.0-Tailscale" — that is Tailscale SSH, not a
+# host sshd. It is why git over Forgejo must use :2222 (real OpenSSH) and why TrueNAS
+# backups must target 10.1.30.11 directly rather than truenas.manee-frog.ts.net.
+
+Host oracle vps cloud-proxy
+    HostName oracle.manee-frog.ts.net
+    User mjb
+
+Host cash cashbox
+    HostName cash.manee-frog.ts.net
+    User mjb
+
+Host ai-server
+    HostName ai-server.manee-frog.ts.net
+    User mjb
+
+Host un unraid
+    HostName un.manee-frog.ts.net
+    User root
+
+# Proxmox cluster "aadd": pve + pvevcm + qdevice.
+Host pve
+    HostName pve.manee-frog.ts.net
+    User root
+
+# em0lab treats pvevcm and local-vcm as the same machine. That is NOT verified here:
+# 10.1.30.14 answers with a real Debian OpenSSH while pvevcm.manee-frog.ts.net answers
+# Tailscale SSH, so the two paths are kept separate until someone confirms the identity.
+Host pvevcm vcm
+    HostName pvevcm.manee-frog.ts.net
+    User root
+
+Host dnspi
+    HostName dnspi.manee-frog.ts.net
+    User mjb
+
+Host dockernodepi
+    HostName dockernodepi.manee-frog.ts.net
+    User mjb
+
+# TrueNAS: tailnet policy denies interactive SSH by design (Web UI only,
+# https://truenas.manee-frog.ts.net). The restic jobs reach its own sshd at
+# 10.1.30.11 with a dedicated key, which is deliberate — do not "fix" that to a
+# tailnet name. There is no `nas` tailnet name; nas.manee-frog.ts.net does not resolve.
+
+Host oracle cash ai-server ha un pve pvevcm dnspi dockernodepi frigate
+    ConnectTimeout 10
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
 
 # ============================================
 # Raspberry Pi Pattern Matching
